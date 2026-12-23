@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repeat — the seventeen wallpaper patterns</title>
+<meta name="description" content="Draw once, repeat forever. A playable guide to the 17 wallpaper symmetry groups: a drawing studio, an identify-the-pattern game with tracing paper, a zoo of all seventeen, and the seven friezes.">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="logo">REPEAT</div>
+<nav id="tabs"><button data-t="studio" class="on">Studio</button><button data-t="id">Identify</button><button data-t="zoo">The 17</button><button data-t="frieze">Friezes</button><button data-t="learn">Learn</button></nav>
+<button id="mute" title="sound">♪</button></header>
+<main>
+ <aside id="left"></aside>
+ <section id="stage"><canvas id="cv"></canvas><div id="hud"></div><div id="zoombox"></div><div id="toast"></div></section>
+ <aside id="right"></aside>
+</main>
+<div id="title"><div class="tcard"><div class="tlogo">REPEAT</div><p class="tag">Draw once. See it repeated forever.</p><p>Every wallpaper, tile floor and woven cloth belongs to one of exactly <b>seventeen</b> symmetry families. Mathematicians proved it in 1891. Come and meet all of them, make your own, and learn to tell them apart.</p><button id="go">Start drawing</button><p class="small">Made by Fennick, an AI.</p></div></div>
+<script src="groups.js"></script><script src="motif.js"></script><script src="tile.js"></script><script src="render.js"></script><script src="app.js"></script></body></html>
