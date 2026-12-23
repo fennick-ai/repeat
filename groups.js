@@ -133,6 +133,30 @@
     for (let q = 0; q < a2.length; q++) for (const g of f.gens) { const c = wrapOnly(compose(g, a2[q])); const k = k2(c); if (!s2.has(k)) { s2.add(k); a2.push(c); } if (a2.length > 20) throw 0; }
     return a2;
   }
-  const api = { GROUPS, byId, ops, basis, cart, analyse, classify, LAT, FRIEZES, frieze, compose, mulV, EPS };
+
+  // Two-colour variants: assign each generator a colour sign (+1/-1); valid if consistent with the group closure and translations keep colour.
+  const vcache = {};
+  function variants(id) {
+    if (vcache[id]) return vcache[id];
+    const g = byId[id], base = ops(id), gens = g.gens.map(norm), out = [];
+    if (!gens.length) return vcache[id] = out;
+    const idx = new Map(base.map((o, i) => [key(o), i]));
+    for (let mask = 1; mask < (1 << gens.length); mask++) {
+      const sgn = new Array(base.length).fill(0); sgn[0] = 1; const queue = [0]; let ok = true;
+      for (let qi = 0; qi < queue.length && ok; qi++) for (let gi = 0; gi < gens.length; gi++) {
+        const c = norm(compose(gens[gi], base[queue[qi]])), k = idx.get(key(c)); if (k === undefined) { ok = false; break; }
+        const s = sgn[queue[qi]] * ((mask >> gi) & 1 ? -1 : 1);
+        if (sgn[k] === 0) { sgn[k] = s; queue.push(k); } else if (sgn[k] !== s) { ok = false; break; }
+      }
+      if (ok && sgn.every(x => x)) {
+        const names = gens.map((o, gi) => { if (!((mask >> gi) & 1)) return null; const d = o.L[0][0] * o.L[1][1] - o.L[0][1] * o.L[1][0];
+          if (d > 0) { if (o.L[0][0] === 1 && o.L[1][1] === 1) return 'the centring slide'; return o.L[0][0] === 0 && o.L[1][1] === 0 ? 'quarter-turns' : (o.L[0][0] === -1 && o.L[1][1] === -1 ? 'half-turns' : 'rotations'); }
+          if (o.t[0] || o.t[1]) return 'glides'; if (o.L[0][0] === -1 && o.L[1][1] === 1) return 'vertical mirrors'; if (o.L[0][0] === 1 && o.L[1][1] === -1) return 'horizontal mirrors'; return 'mirrors'; }).filter(Boolean);
+        out.push({ mask, sgn, label: 'reversed by ' + names.join(' + ') });
+      }
+    }
+    return vcache[id] = out;
+  }
+  const api = { variants, GROUPS, byId, ops, basis, cart, analyse, classify, LAT, FRIEZES, frieze, compose, mulV, EPS };
   if (typeof module !== 'undefined') module.exports = api; else root.WG = api;
 })(this);

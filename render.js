@@ -19,8 +19,11 @@
       i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
     }
   }
-  function paintStroke(ctx, st, g, op, s, di, dj, ox, oy, scaleW) {
+  const invc = {};
+  function inv(c) { if (invc[c]) return invc[c]; let h = c.replace('#', ''); if (h.length === 3) h = h.split('').map(x => x + x).join(''); const n = parseInt(h, 16); return invc[c] = '#' + (0xffffff - n).toString(16).padStart(6, '0'); }
+  function paintStroke(ctx, st, g, op, s, di, dj, ox, oy, scaleW, flip) {
     strokePath(ctx, st.pts, g, op, s, di, dj, ox, oy);
+    st = flip ? Object.assign({}, st, { col: inv(st.col), edge: st.edge && inv(st.edge) }) : st;
     if (st.fill) { ctx.closePath(); ctx.fillStyle = st.col; ctx.fill(); if (st.edge) { ctx.strokeStyle = st.edge; ctx.lineWidth = 1.2 * scaleW; ctx.stroke(); } }
     else { ctx.strokeStyle = st.col; ctx.lineWidth = st.w * scaleW; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); }
   }
@@ -28,7 +31,7 @@
   function makeTile(pat, s, dpr) {
     const g = geometry(pat, s), w = Math.ceil(g.maxx - g.minx), h = Math.ceil(g.maxy - g.miny);
     const cv = document.createElement('canvas'); cv.width = Math.ceil(w * dpr); cv.height = Math.ceil(h * dpr); const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
-    const ops = WG.ops(pat.gid), K = 3;
+    const ops = WG.ops(pat.gid), K = 3, rev = pat.rev ? (WG.variants(pat.gid)[pat.rev - 1] || {}).sgn : null, flip = (oi) => !!rev && rev[oi] < 0;
     if (pat.tile && pat.tile.poly) {
       const poly = pat.tile.poly, cols = pat.tile.cols || ['#e8c26a'];
       ops.forEach((op, oi) => { for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) {
@@ -36,17 +39,16 @@
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
         for (const p of poly) { const q = WG.mulV(op.L, p), u = q[0] + op.t[0] + i, v = q[1] + op.t[1] + j, x = (g.B.a[0] * u + g.B.b[0] * v) * s - g.minx, y = (g.B.a[1] * u + g.B.b[1] * v) * s - g.miny; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
         if (x1 < -4 || y1 < -4 || x0 > w + 4 || y0 > h + 4) continue;
-        ctx.save(); strokePath(ctx, poly, g, op, s, i, j, g.minx, g.miny); ctx.closePath(); ctx.fillStyle = cols[oi % cols.length]; ctx.fill();
-        if (pat.tile.clip !== false) { ctx.clip(); for (const st of pat.strokes) paintStroke(ctx, st, g, op, s, i, j, g.minx, g.miny, 1); ctx.restore(); ctx.save(); strokePath(ctx, poly, g, op, s, i, j, g.minx, g.miny); ctx.closePath(); }
+        ctx.save(); strokePath(ctx, poly, g, op, s, i, j, g.minx, g.miny); ctx.closePath(); ctx.fillStyle = (flip(oi) ? inv(cols[oi % cols.length]) : cols[oi % cols.length]); ctx.fill();
+        if (pat.tile.clip !== false) { ctx.clip(); for (const st of pat.strokes) paintStroke(ctx, st, g, op, s, i, j, g.minx, g.miny, 1, flip(oi)); ctx.restore(); ctx.save(); strokePath(ctx, poly, g, op, s, i, j, g.minx, g.miny); ctx.closePath(); }
         else { ctx.restore(); ctx.save(); strokePath(ctx, poly, g, op, s, i, j, g.minx, g.miny); ctx.closePath(); }
         if (pat.tile.edge) { ctx.strokeStyle = pat.tile.edge; ctx.lineWidth = pat.tile.ew || 2; ctx.lineJoin = 'round'; ctx.stroke(); } ctx.restore();
       } });
       return { cv, g, w, h };
     }
-    for (const st of pat.strokes) for (const op of ops) for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) {
-      // cheap reject: stroke bbox in px vs tile
-      paintStroke(ctx, st, g, op, s, i, j, g.minx, g.miny, 1);
-    }
+    for (const st of pat.strokes) ops.forEach((op, oi) => { for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) {
+      paintStroke(ctx, st, g, op, s, i, j, g.minx, g.miny, 1, flip(oi));
+    } });
     return { cv, g, w, h };
   }
   // paint pattern over a view: origin of cell(0,0) at (ox,oy) screen px, rotation rot

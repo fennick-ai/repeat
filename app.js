@@ -97,6 +97,9 @@
      <h2>Escher tile</h2>
      <div class="row"><button class="tog" id="tmode">Tile mode</button></div>
      <div id="tpanel" style="display:none"><p class="small">The tile is the fundamental domain of the group. Drag the white handles to bend its edges: paired edges move together, so it always tiles. Then draw inside it.</p><div class="row" id="tpre"></div><div class="row"><button class="btn" id="twob">Wobble</button><button class="btn" id="treset">Flat</button><button class="tog on" id="tout">Outline</button></div></div>
+     <h2>Two colours</h2>
+     <div class="row"><select id="revsel" class="tog" style="max-width:100%"></select></div>
+     <p class="small" id="revnote"></p>
      <h2>Show the symmetry</h2>
      <div class="row"><button class="tog" data-sh="rot">Rotation centres</button><button class="tog" data-sh="mirrors"><i class="leg"></i>Mirrors</button><button class="tog" data-sh="glides"><i class="leg g"></i>Glides</button><button class="tog" data-sh="cell">Cell</button></div>
      <h2>Canvas</h2>
@@ -115,6 +118,7 @@
     $('#seed').onclick = () => { addMotif(Math.floor(Math.random() * 1e9)); };
     $('#png').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'repeat-' + S.pat.gid + '.png'; a.click(); };
     $('#link').onclick = () => { const h = '#' + btoa(unescape(encodeURIComponent(compact()))); history.replaceState(null, '', h); navigator.clipboard && navigator.clipboard.writeText(location.href).then(() => toast('Link copied'), () => toast('Link is in the address bar')); };
+    $('#revsel').onchange = (e) => { S.pat.rev = +e.target.value || 0; bump(); if (S.pat.rev) pluck(6, 0.12); };
     $('#tmode').onclick = () => { if (S.pat.tile) { S.pat.tile = null; } else { S.pat.tile = { preset: 0, hand: {}, edge: '#2a2118', ew: 2, clip: true }; setTimeout(wobble, 0); } $('#tmode').classList.toggle('on', !!S.pat.tile); $('#tpanel').style.display = S.pat.tile ? '' : 'none'; rebuildTile(); bump(); if (S.pat.tile) toast('Drag the white handles to reshape the tile'); };
     $('#twob').onclick = () => wobble();
     $('#treset').onclick = () => { if (S.pat.tile) { S.pat.tile.hand = {}; rebuildTile(); bump(); } };
@@ -140,8 +144,13 @@
     $('#latr').style.display = g.lat === 'rect' || g.lat === 'oblique' ? '' : 'none'; $('#lata').style.display = g.lat === 'oblique' ? '' : 'none';
     $('#lr').value = S.pat.lat.r * 100; $('#rv').textContent = S.pat.lat.r.toFixed(2); $('#la').value = S.pat.lat.ang; $('#av').textContent = S.pat.lat.ang + '°'; $('#zm').value = S.view.s; $('#zv').textContent = Math.round(S.view.s);
   }
+  function refreshRev() {
+    const sel = $('#revsel'); if (!sel) return; const v = WG.variants(S.pat.gid); S.pat.rev = 0;
+    sel.innerHTML = '<option value="0">Off: one colour scheme</option>' + v.map((x, i) => `<option value="${i + 1}">${x.label}</option>`).join('');
+    sel.disabled = !v.length; $('#revnote').textContent = v.length ? 'Colour-reversing symmetry: some symmetries also swap each colour for its opposite. It turns 17 groups into dozens of two-colour ones.' : 'This group has no colour-reversing variant (without enlarging the cell).';
+  }
   function refreshStudio() {
-    const g = WG.byId[S.pat.gid]; $$('#left .gb').forEach(b => b.classList.toggle('on', b.dataset.g === g.id));
+    refreshRev(); const g = WG.byId[S.pat.gid]; $$('#left .gb').forEach(b => b.classList.toggle('on', b.dataset.g === g.id));
     const an = WG.analyse(g.id, S.pat.lat, 1); const orders = [...new Set(an.rot.map(r => r.order))].sort(); const per = WG.ops(g.id).length / (g.id === 'cm' || g.id === 'cmm' ? 2 : 1);
     const latName = { oblique: 'oblique', rect: 'rectangular', square: 'square', hex: 'hexagonal' }[g.lat];
     $('#ginfo').innerHTML = `<h3>${g.id} <span class="small" style="font-family:monospace">orbifold ${g.orb}</span></h3><p class="small" style="margin:2px 0 4px">${latName} lattice · ${per} copies of the motif per cell${orders.length ? ' · rotation: ' + orders.join(', ') + '-fold' : ''}</p><p style="margin:4px 0;font-size:13.5px">${g.note}</p>`;
